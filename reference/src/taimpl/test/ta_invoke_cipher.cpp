@@ -20,6 +20,7 @@
 // client library validation. Each scenario runs in a forked child so that a hang in the TA is reported as a
 // test failure instead of hanging the test binary.
 
+#include "common.h"
 #include "sa_rights.h"
 #include "sa_ta_types.h"
 #include "ta.h"
@@ -296,4 +297,63 @@ namespace {
             TaInvokeCipherProcessLengthQueryTests,
             TaInvokeCipherProcessLengthQueryTest,
             ::testing::Bool()); // process_last
+
+    // The client library rejects a label that is too long before it calls the TA, so the TA checks are only reached
+    // from here.
+    TEST(TaInvokeCipherInitRsaOaep, failsLabelTooLong) {
+        void* session = nullptr;
+        ASSERT_EQ(ta_open_session_handler(&session), SA_STATUS_OK);
+        std::shared_ptr<void> const session_closer(session, ta_close_session_handler);
+
+        std::vector<uint8_t> key_bytes(16, 0x01);
+        sa_key key = INVALID_HANDLE;
+        ASSERT_EQ(import_key(session, &key, SA_KEY_FORMAT_SYMMETRIC_BYTES, key_bytes), SA_STATUS_OK);
+
+        sa_cipher_parameters_rsa_oaep_s parameters = {SA_DIGEST_ALGORITHM_SHA256, SA_DIGEST_ALGORITHM_SHA256};
+        for (size_t const length : {static_cast<size_t>(RSA_OAEP_MAX_LABEL_LENGTH),
+                     static_cast<size_t>(RSA_OAEP_MAX_LABEL_LENGTH + 1)}) {
+            std::vector<uint8_t> label(length, 0x02);
+            sa_crypto_cipher_init_s cipher_init = {API_VERSION, INVALID_HANDLE, SA_CIPHER_ALGORITHM_RSA_OAEP,
+                    SA_CIPHER_MODE_DECRYPT, key};
+            sa_status const status = invoke(session, SA_CRYPTO_CIPHER_INIT,
+                    TEEC_MEMREF_TEMP_INOUT, &cipher_init, sizeof(cipher_init),
+                    TEEC_MEMREF_TEMP_INPUT, &parameters, sizeof(parameters),
+                    TEEC_MEMREF_TEMP_INPUT, label.data(), label.size());
+            // A symmetric key fails the key type check, which runs after the label check.
+            EXPECT_EQ(status, length > RSA_OAEP_MAX_LABEL_LENGTH ? SA_STATUS_INVALID_PARAMETER :
+                                                                   SA_STATUS_INVALID_KEY_TYPE)
+                    << "label length " << length;
+        }
+    }
+
+    TEST(TaInvokeKeyUnwrapRsaOaep, failsLabelTooLong) {
+        void* session = nullptr;
+        ASSERT_EQ(ta_open_session_handler(&session), SA_STATUS_OK);
+        std::shared_ptr<void> const session_closer(session, ta_close_session_handler);
+
+        // Unlike cipher init, unwrap checks the key type and the input length before the label, so it needs an RSA key.
+        sa_key_generate_s key_generate = {API_VERSION, INVALID_HANDLE, {}, SA_KEY_TYPE_RSA, RSA_2048_BYTE_LENGTH};
+        sa_rights_set_allow_all(&key_generate.rights);
+        ASSERT_EQ(invoke(session, SA_KEY_GENERATE, TEEC_MEMREF_TEMP_INOUT, &key_generate, sizeof(key_generate)),
+                SA_STATUS_OK);
+
+        std::vector<uint8_t> in(RSA_2048_BYTE_LENGTH, 0x01);
+        sa_unwrap_parameters_rsa_oaep_s parameters = {SA_DIGEST_ALGORITHM_SHA256, SA_DIGEST_ALGORITHM_SHA256};
+        for (size_t const length : {static_cast<size_t>(RSA_OAEP_MAX_LABEL_LENGTH),
+                     static_cast<size_t>(RSA_OAEP_MAX_LABEL_LENGTH + 1)}) {
+            std::vector<uint8_t> label(length, 0x02);
+            sa_key_unwrap_s key_unwrap = {API_VERSION, INVALID_HANDLE, {}, SA_KEY_TYPE_SYMMETRIC, 0,
+                    SA_CIPHER_ALGORITHM_RSA_OAEP, key_generate.key};
+            sa_rights_set_allow_all(&key_unwrap.rights);
+            sa_status const status = invoke(session, SA_KEY_UNWRAP,
+                    TEEC_MEMREF_TEMP_INOUT, &key_unwrap, sizeof(key_unwrap),
+                    TEEC_MEMREF_TEMP_INPUT, in.data(), in.size(),
+                    TEEC_MEMREF_TEMP_INPUT, &parameters, sizeof(parameters),
+                    TEEC_MEMREF_TEMP_INPUT, label.data(), label.size());
+            // The input is not a wrapped key, so decryption, which runs after the label check, fails.
+            EXPECT_EQ(status, length > RSA_OAEP_MAX_LABEL_LENGTH ? SA_STATUS_INVALID_PARAMETER :
+                                                                   SA_STATUS_VERIFICATION_FAILED)
+                    << "label length " << length;
+        }
+    }
 } // namespace
