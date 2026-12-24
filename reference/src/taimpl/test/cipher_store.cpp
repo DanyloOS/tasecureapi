@@ -141,6 +141,7 @@ namespace {
         sa_cipher_parameters_rsa_oaep const parameters = {SA_DIGEST_ALGORITHM_SHA256, SA_DIGEST_ALGORITHM_SHA256,
                 label_buffer, SIZE_MAX / 2};
         sa_crypto_cipher_context context = INVALID_HANDLE;
+        // coverity[overrun-buffer-arg] The allocation fails, so the label is never copied.
         sa_status const status = cipher_store_add_asymmetric_key(&context, store.get(), SA_CIPHER_ALGORITHM_RSA_OAEP,
                 SA_CIPHER_MODE_DECRYPT, stored_key, &parameters, ta_uuid());
         ASSERT_NE(status, SA_STATUS_OK);

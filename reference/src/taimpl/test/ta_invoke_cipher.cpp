@@ -302,6 +302,7 @@ namespace {
     // from here.
     TEST(TaInvokeCipherInitRsaOaep, failsLabelTooLong) {
         void* session = nullptr;
+        // coverity[leaked_storage : FALSE] A failed open leaves no session.
         ASSERT_EQ(ta_open_session_handler(&session), SA_STATUS_OK);
         std::shared_ptr<void> const session_closer(session, ta_close_session_handler);
 
@@ -328,6 +329,7 @@ namespace {
 
     TEST(TaInvokeKeyUnwrapRsaOaep, failsLabelTooLong) {
         void* session = nullptr;
+        // coverity[leaked_storage : FALSE] A failed open leaves no session.
         ASSERT_EQ(ta_open_session_handler(&session), SA_STATUS_OK);
         std::shared_ptr<void> const session_closer(session, ta_close_session_handler);
 

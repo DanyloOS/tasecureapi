@@ -307,6 +307,7 @@ namespace {
         sa_rights_set_allow_all(&rights);
         auto unwrapped_key = create_uninitialized_sa_key();
         ASSERT_NE(unwrapped_key, nullptr);
+        // coverity[dereference : FALSE] wrapping_key is checked by ASSERT_NE above.
         status = sa_key_unwrap(unwrapped_key.get(), &rights, SA_KEY_TYPE_SYMMETRIC, nullptr, cipher_algorithm,
                 wrapping_parameters.get(), *wrapping_key, wrapped_key.data(), wrapped_key.size());
         ASSERT_EQ(status, SA_STATUS_OK);
@@ -336,6 +337,7 @@ namespace {
         sa_rights_set_allow_all(&rights);
         auto unwrapped_key = create_uninitialized_sa_key();
         ASSERT_NE(unwrapped_key, nullptr);
+        // coverity[dereference : FALSE] wrapping_key is checked by ASSERT_NE above.
         status = sa_key_unwrap(unwrapped_key.get(), &rights, SA_KEY_TYPE_SYMMETRIC, nullptr, cipher_algorithm,
                 wrapping_parameters.get(), *wrapping_key, wrapped_key.data(), wrapped_key.size());
         ASSERT_EQ(status, SA_STATUS_INVALID_PARAMETER);
