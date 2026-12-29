@@ -144,7 +144,7 @@ namespace {
         // coverity[overrun-buffer-arg] The allocation fails, so the label is never copied.
         sa_status const status = cipher_store_add_asymmetric_key(&context, store.get(), SA_CIPHER_ALGORITHM_RSA_OAEP,
                 SA_CIPHER_MODE_DECRYPT, stored_key, &parameters, ta_uuid());
-        ASSERT_NE(status, SA_STATUS_OK);
+        ASSERT_EQ(status, SA_STATUS_INTERNAL_ERROR);
         ASSERT_EQ(context, INVALID_HANDLE);
 
         // The caller still owns the key. If the store also held it, the store shutdown would free it again.

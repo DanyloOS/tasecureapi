@@ -731,7 +731,7 @@ typedef struct {
 } sa_cipher_parameters_chacha20_poly1305;
 
 /**
- * The maximum length of the label in RSA OAEP cipher parameters.
+ * The maximum length of the label in RSA OAEP cipher and unwrap parameters.
  */
 #define RSA_OAEP_MAX_LABEL_LENGTH 1024
 
