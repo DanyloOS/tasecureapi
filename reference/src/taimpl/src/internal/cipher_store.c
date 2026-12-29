@@ -469,6 +469,8 @@ sa_status cipher_store_acquire_exclusive(
 
     if (!cipher_lock(*cipher)) {
         ERROR("cipher_lock failed");
+        object_store_release(store, context, *cipher, caller_uuid);
+        *cipher = NULL;
         return SA_STATUS_INTERNAL_ERROR;
     }
 
